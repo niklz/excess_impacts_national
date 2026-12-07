@@ -9,6 +9,12 @@ repository, which the dashboard reads.
 Effect sizes come from Howlett et al., *Emergency Medicine Journal*
 ([doi:10.1136/emermed-2025-214983](https://doi.org/10.1136/emermed-2025-214983)).
 
+The figures are a lower bound. NHS England reports each provider's >4h waits
+across all A&E types, but only Type 1 departments are estimated. So every
+Type 2 and Type 3 admission is assumed to be one of those waits and is deducted,
+floored at zero. For a few trusts that admit many patients through Type 2/3
+units, this removes most or all of their long waits.
+
 ## How it runs
 
 ```
@@ -77,6 +83,31 @@ To check a deployment without publishing:
 docker compose exec estimate Rscript run_pipeline.R
 docker compose logs estimate
 ```
+
+If the deployed commit shouldn't change any numbers, the dry run's output
+should match the live CSV byte for byte until NHS England next publishes:
+
+```sh
+docker compose exec estimate md5sum output/ae_impacts.csv
+git show origin/main:data/ae_impacts.csv | md5sum
+```
+
+### Switching over from the old setup
+
+Until December 2026 the job ran commit `26b1bdc`'s scripts with Docker files
+that were never committed; they're now on the `server-snapshot` branch. Docker
+Compose names a project after its folder, so a container started from a new
+clone runs *alongside* the old one, and both would publish. To switch:
+
+1. Clone this repository into a new folder on the server and check out the
+   commit to deploy.
+2. Copy `.env` from the old folder into the clone (same token).
+3. In the old folder, `docker compose down`. Don't rebuild there: its
+   Dockerfile pulls an unpinned `rocker/tidyverse` and may no longer build.
+4. In the clone, `./deploy.sh`, then run the dry-run check above.
+5. Keep the old folder and image until the first Thursday publish has worked.
+   To roll back, run `docker compose down` in the clone and
+   `docker compose up -d` (no `--build`) in the old folder.
 
 To check what produced the live data, compare `pipeline_commit` in
 [`data/ae_impacts_meta.json`](data/ae_impacts_meta.json) with `git log`.

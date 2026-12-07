@@ -24,3 +24,7 @@ output/
 
 # Secrets for docker compose on the server
 .env
+
+# Rendered README previews
+README.html
+README_files/

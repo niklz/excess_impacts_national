@@ -3,8 +3,21 @@
 
 # Effect sizes applied to each patient who waited more than 4 hours from
 # decision to admit. Kept in one place so run metadata can report them.
+# Mortality: from the multilevel model in ed_performance_local
+# (03_code_modelling_downstream.R): the adjusted odds ratio of 30-day death
+# for >4h vs <=4h from decision to admit, and the 30-day mortality of
+# patients admitted within 4 hours (PEER). Neither is saved directly: both
+# are recovered exactly from mort_effects_output_multilvl.RDS (its saved NNH,
+# 68.6337541088887, and its patient-level data).
+mort_or <- 1.29245344151268
+mort_peer <- 0.0525979137964968
+
 impact_constants <- list(
-  mort_nnh = 68.63375,                  # patients delayed >4h per additional 30-day death
+  mort_or = mort_or,
+  mort_peer = mort_peer,
+  # patients delayed >4h per additional 30-day death (69.67):
+  # NNH from an OR = (1 + PEER(OR - 1)) / (PEER(OR - 1)(1 - PEER))
+  mort_nnh = (1 + mort_peer * (mort_or - 1)) / (mort_peer * (mort_or - 1) * (1 - mort_peer)),
   los_hours = 27.2195616793324,         # additional inpatient hours per patient delayed >4h
   los_hours_conf_low = 22.554111464927,
   los_hours_conf_high = 31.8850118937377,

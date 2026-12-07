@@ -1,6 +1,17 @@
-source("02_scrape_data.R")
+# Stage 2: estimate delay-related deaths and excess bed use, and classify each
+# organisation's recent trend.
 
-ae_impacts <- local({
+# Effect sizes applied to each patient who waited more than 4 hours from
+# decision to admit. Kept in one place so run metadata can report them.
+impact_constants <- list(
+  mort_nnh = 68.63375,                  # patients delayed >4h per additional 30-day death
+  los_hours = 27.2195616793324,         # additional inpatient hours per patient delayed >4h
+  los_hours_conf_low = 22.554111464927,
+  los_hours_conf_high = 31.8850118937377,
+  los_p_value = 3.04514339395093e-30
+)
+
+estimate_impacts <- function(ae_data_sum) {
   # --- PARAMETERS ---
   trend_window_months <- 12        # Observation window for trend calculation
   status_cutoff <- 2.5             # Minimum percentage change required (e.g., 2.5%)
@@ -21,13 +32,13 @@ ae_impacts <- local({
     select(-ae_adm_typ23)
   
   # effect sizes (from 2026 paper)
-  mort_nnh <- 68.63375
-  
+  mort_nnh <- impact_constants$mort_nnh
+
   los_eff <- data.frame(
-    estimate = c(27.2195616793324),
-    conf.low = c(22.554111464927),
-    conf.high = c(31.8850118937377),
-    p.value = c(3.04514339395093e-30)
+    estimate = c(impact_constants$los_hours),
+    conf.low = c(impact_constants$los_hours_conf_low),
+    conf.high = c(impact_constants$los_hours_conf_high),
+    p.value = c(impact_constants$los_p_value)
   )
   
   hours_per_period <- ae_impacts_clean %>%
@@ -177,6 +188,4 @@ ae_impacts <- local({
   
   # Map back to the full structural history cleanly
   left_join(ae_impacts_clean, ae_trends_final, by = "org")
-})
-
-write_csv(ae_impacts, "data/ae_impacts.csv")
+}

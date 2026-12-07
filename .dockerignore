@@ -1,0 +1,13 @@
+# Only what the image needs is copied (see Dockerfile); keep the build context small.
+.git
+.Rproj.user
+.Rhistory
+renv/library
+renv/staging
+output
+data/*
+!data/icb_cluster.csv
+materials
+resources
+scratch
+*.png

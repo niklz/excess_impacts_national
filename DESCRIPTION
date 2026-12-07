@@ -1,0 +1,30 @@
+Type: Project
+Package: excessimpactsnational
+Title: National Estimates of Harm from A&E Admission Delays
+Version: 0.1.0
+Description: Weekly pipeline that scrapes NHS England monthly A&E data,
+    estimates delay-related deaths and excess bed use, and publishes the
+    result for the dashboard. This file lists the packages the pipeline
+    needs; renv snapshots only these (snapshot type "explicit").
+Depends:
+    R (>= 4.6.0)
+Imports:
+    base64enc,
+    dplyr,
+    fabletools,
+    feasts,
+    gh,
+    glue,
+    httr,
+    janitor,
+    jsonlite,
+    Kendall,
+    lubridate,
+    purrr,
+    readr,
+    rvest,
+    stringr,
+    tidyr,
+    trend,
+    tsibble,
+    xml2

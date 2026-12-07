@@ -317,3 +317,22 @@ region_recodes <- c(
   "NHS ENGLAND LONDON" = "NHS England London",
   "TOTAL" = "Total"
 )
+
+# Display name for a provider from NHS England's upper-case name: the curated
+# spelling above where there is one, otherwise a capitalisation rule, so new
+# or renamed providers don't appear in capitals.
+title_case_org <- function(x) {
+  keep_upper <- c("NHS", "UTC", "OOH", "WIC", "MIU", "UCC", "CBS", "PPG", "NEMS", "WAM", "GP", "ED",
+                  "UCS", "MIIU", "LLP", "CIC", "IUC", "HCRG", "BMI", "SDEC", "CAS")
+  keep_lower <- c("and", "of", "the", "for", "at", "in", "on", "with", "upon", "by")
+  map_chr(str_split(str_to_lower(x), " "), \(w) {
+    out <- str_to_title(w)
+    out <- if_else(str_to_upper(w) %in% keep_upper, str_to_upper(w), out)
+    out[-1] <- if_else(w[-1] %in% keep_lower, w[-1], out[-1])
+    paste(out, collapse = " ")
+  })
+}
+
+display_org_name <- function(x) {
+  coalesce(unname(org_recodes[x]), title_case_org(x))
+}

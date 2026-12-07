@@ -131,9 +131,15 @@ tidy_ae_data <- function(ae_data, icb_lkup, icb_cluster_lkup = read_csv("data/ic
     left_join(icb_lkup, by = "org_code") %>%
     left_join(mutate(icb_cluster_lkup, icb = str_to_upper(icb)), by = join_by(icb_name == icb)) %>%
     mutate(
-      org = recode(org, !!!org_recodes),
       icb_name = recode(icb_name, !!!icb_recodes),
       parent_org = recode(parent_org, !!!region_recodes)
     ) %>%
-    mutate(cluster = case_when(is.na(cluster) ~ icb_name, .default = cluster))
+    mutate(cluster = case_when(is.na(cluster) ~ icb_name, .default = cluster)) %>%
+    # Providers are identified by org code. A renamed trust keeps its code, so
+    # its whole history is labelled with its latest name rather than being
+    # split into two organisations.
+    mutate(org = display_org_name(org[which.max(period)]), .by = org_code) %>%
+    # Where two codes share a name (a site whose provider contract changed
+    # hands), add the code so every display name is one provider.
+    mutate(org = if (n_distinct(org_code) > 1) paste0(org, " (", org_code, ")") else org, .by = org)
 }

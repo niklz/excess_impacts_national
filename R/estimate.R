@@ -70,19 +70,19 @@ estimate_impacts <- function(ae_data_sum) {
   # Base time-series tracking structure
   ae_ts_data <- ae_impacts_clean %>%
     mutate(yearmon = yearmonth(period)) %>%
-    as_tsibble(index = yearmon, key = c(org)) %>%
+    as_tsibble(index = yearmon, key = c(org_code)) %>%
     group_by_key() %>%
     fill_gaps() %>%
     tidyr::fill(
       c(tot_ae_adm, dta_gt4, excess_mort, excess_beds),
       .direction = "down"
     ) %>%
-    add_count(org)
+    add_count(org_code)
 
   # Extract waiter history for all organizations before filtering history size
   waiter_history <- ae_ts_data %>%
     as_tibble() %>%
-    group_by(org) %>%
+    group_by(org_code) %>%
     arrange(yearmon) %>%
     summarise(
       last_3_months_waiters = list(tail(dta_gt4, 3))
@@ -99,7 +99,7 @@ estimate_impacts <- function(ae_data_sum) {
     ) %>%
     components() %>%
     as_tibble() %>%
-    group_by(org) %>%
+    group_by(org_code) %>%
     arrange(yearmon) %>%
     summarise(
       latest_raw_value = last(excess_mort),
@@ -133,7 +133,7 @@ estimate_impacts <- function(ae_data_sum) {
 
   # Combine calculations with waiter profiles and calculate final metrics
   ae_trends_final <- waiter_history %>%
-    left_join(ae_trends_calculated, by = "org") %>%
+    left_join(ae_trends_calculated, by = "org_code") %>%
     mutate(
       is_low_volume = map_lgl(
         last_3_months_waiters,
@@ -149,8 +149,8 @@ estimate_impacts <- function(ae_data_sum) {
         TRUE ~ "■ Stable"
       )
     ) %>%
-    select(org, trend_velocity_pct, status_arrow)
+    select(org_code, trend_velocity_pct, status_arrow)
 
   # Map back to the full structural history cleanly
-  left_join(ae_impacts_clean, ae_trends_final, by = "org")
+  left_join(ae_impacts_clean, ae_trends_final, by = "org_code")
 }

@@ -78,10 +78,11 @@ estimate_impacts <- function(ae_data_sum) {
 trend_params <- list(
   window_months = 12,          # recent window tested for a trend
   min_history_months = 48,     # providers with less history are not classified
-  alpha = 0.05,                # Mann-Kendall significance level
+  alpha = 0.05,                # false discovery rate across trusts (Benjamini-Hochberg)
   status_cutoff_pct = 2.5,     # minimum change per month in the rate, % of its mean
   volatility_threshold = 0.25, # max IQR of the recent STL remainder, as a share of the mean rate
-  low_volume_waiters = 50      # min mean monthly >4h waits in the window
+  low_volume_waiters = 50,     # min mean monthly >4h waits in the window
+  min_change_per_year = 1      # min change in the rate over a year, deaths per 1,000 admissions
 )
 
 # Sen's slope: median of the slopes between every pair of points.
@@ -127,7 +128,7 @@ classify_trends <- function(ae_impacts_clean, params = trend_params) {
     select(-n)
 
   trends <- if (nrow(modelled) == 0) {
-    tibble(org_code = character(), mk_p_val = numeric(), mk_tau = numeric(), trend_velocity_pct = numeric(),
+    tibble(org_code = character(), mk_p_val = numeric(), mk_tau = numeric(), trend_velocity_pct = numeric(), change_per_year = numeric(),
            is_highly_volatile = logical(), exceeds_history = logical(), below_history = logical())
   } else {
     modelled %>%
@@ -149,6 +150,8 @@ classify_trends <- function(ae_impacts_clean, params = trend_params) {
         mk_tau = map_dbl(mk, "tau"),
         # change per month in the rate, as a % of its recent mean
         trend_velocity_pct = if_else(abs(recent_mean) > 1e-6, 100 * sen / recent_mean, 0),
+        # change in the rate over a year, deaths per 1,000 admissions
+        change_per_year = 12 * sen,
         is_highly_volatile = abs(recent_mean) > 1e-6 & noise_iqr / abs(recent_mean) > params$volatility_threshold,
         exceeds_history = recent_level > historical_baseline * (1 + params$status_cutoff_pct / 100),
         below_history = recent_level < historical_baseline * (1 - params$status_cutoff_pct / 100)
@@ -157,13 +160,23 @@ classify_trends <- function(ae_impacts_clean, params = trend_params) {
 
   recent_waiters %>%
     left_join(trends, by = "org_code") %>%
+    # About 110 trusts are tested at once, so p-values are adjusted to control
+    # the false discovery rate among those that could get an arrow (enough
+    # volume and history, not volatile). England is a single test of its own.
+    mutate(
+      eligible = coalesce(mean_recent_waiters >= params$low_volume_waiters & !is.na(mk_p_val) & !is_highly_volatile, FALSE),
+      is_england = org_code == "TOTAL"
+    ) %>%
+    mutate(mk_q_val = p.adjust(if_else(eligible, mk_p_val, NA_real_), "BH"), .by = is_england) %>%
     mutate(status_arrow = case_when(
       mean_recent_waiters < params$low_volume_waiters ~ "✖ Low Baseline",
       is.na(mk_p_val) ~ "✖ Insufficient Data",
       is_highly_volatile ~ "≁ High Volatility",
-      mk_p_val < params$alpha & mk_tau > 0 & trend_velocity_pct > params$status_cutoff_pct & exceeds_history ~ "▲ Growth",
-      mk_p_val < params$alpha & mk_tau < 0 & trend_velocity_pct < -params$status_cutoff_pct & below_history ~ "▼ Decline",
+      mk_q_val < params$alpha & mk_tau > 0 & trend_velocity_pct > params$status_cutoff_pct &
+        change_per_year >= params$min_change_per_year & exceeds_history ~ "▲ Growth",
+      mk_q_val < params$alpha & mk_tau < 0 & trend_velocity_pct < -params$status_cutoff_pct &
+        change_per_year <= -params$min_change_per_year & below_history ~ "▼ Decline",
       TRUE ~ "■ Stable"
     )) %>%
-    select(org_code, trend_velocity_pct, mk_p_val, mk_tau, is_highly_volatile, status_arrow)
+    select(org_code, trend_velocity_pct, mk_p_val, mk_q_val, mk_tau, is_highly_volatile, status_arrow)
 }

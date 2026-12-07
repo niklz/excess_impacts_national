@@ -13,7 +13,8 @@ test_that("Mann-Kendall detects monotonic series and not flat ones", {
 })
 
 # 60 months of synthetic providers with 1,000 Type 1 admissions a month, so
-# the rate per 1,000 equals excess_mort.
+# the rate per 1,000 equals excess_mort. Rates are around 5 per 1,000, like
+# England...
 months <- seq(as.Date("2021-11-01"), as.Date("2026-10-01"), by = "month")
 season <- 0.15 * sin(2 * pi * seq_along(months) / 12)
 synthetic <- function(code, rate, waiters = 100, keep = seq_along(months)) {
@@ -23,15 +24,17 @@ set.seed(1)
 noise <- \() rnorm(length(months), 0, 0.01)
 last12 <- c(rep(0, 48), 1:12)
 input <- bind_rows(
-  synthetic("GROW", 1 + season + 0.04 * last12 + noise()),   # +4% a month for the last year
-  synthetic("FALL", 1 + season - 0.04 * last12 + noise()),
-  synthetic("FLAT", 1 + season + noise()),                   # seasonal only
-  synthetic("NOISY", 1 + season + rnorm(length(months), 0, 0.4)),  # noise ~40% of the rate
-  synthetic("SMALL", 1 + season + 0.04 * last12, waiters = 10),
-  synthetic("SHORT", 1 + season + 0.04 * last12, keep = 31:60)
+  synthetic("GROW", 5 * (1 + season + 0.04 * last12 + noise())),  # +0.2 a month: +2.4 a year
+  synthetic("FALL", 5 * (1 + season - 0.04 * last12 + noise())),
+  synthetic("FLAT", 5 * (1 + season + noise())),                  # seasonal only
+  synthetic("NOISY", 5 * (1 + season + rnorm(length(months), 0, 0.4))),  # noise ~40% of the rate
+  synthetic("TINY", 0.2 * (1 + season + 0.04 * last12 + noise())),  # +4% a month, but +0.1 a year
+  synthetic("SMALL", 5 * (1 + season + 0.04 * last12), waiters = 10),
+  synthetic("SHORT", 5 * (1 + season + 0.04 * last12), keep = 31:60),
+  synthetic("TOTAL", 5 * (1 + season + noise()))
 )
-status <- suppressWarnings(classify_trends(input)) %>% select(org_code, status_arrow, trend_velocity_pct) %>%
-  { setNames(.$status_arrow, .$org_code) }
+trends <- suppressWarnings(classify_trends(input))
+status <- setNames(trends$status_arrow, trends$org_code)
 
 test_that("each synthetic provider gets the expected arrow", {
   expect_equal(status[["GROW"]], "▲ Growth")
@@ -39,7 +42,18 @@ test_that("each synthetic provider gets the expected arrow", {
   expect_equal(status[["FLAT"]], "■ Stable")        # seasonality alone is not a trend
   expect_equal(status[["NOISY"]], "≁ High Volatility")
   expect_equal(status[["SMALL"]], "✖ Low Baseline")
+  expect_equal(status[["TINY"]], "■ Stable")        # significant, but below 1 per 1,000 a year
   expect_equal(status[["SHORT"]], "✖ Insufficient Data")
+})
+
+test_that("p-values are adjusted only among trusts that could get an arrow", {
+  q <- setNames(trends$mk_q_val, trends$org_code)
+  p <- setNames(trends$mk_p_val, trends$org_code)
+  expect_true(all(is.na(q[c("NOISY", "SMALL", "SHORT")])))
+  eligible <- c("GROW", "FALL", "FLAT", "TINY")
+  expect_equal(q[eligible], p.adjust(p[eligible], "BH"))
+  expect_true(all(q[eligible] >= p[eligible]))
+  expect_equal(q[["TOTAL"]], p[["TOTAL"]])          # England is a separate, single test
 })
 
 test_that("the rate, not the count, drives the arrow", {

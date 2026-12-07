@@ -4,23 +4,60 @@
 # the estimate stage can be re-run offline on exactly the same inputs
 # (run_pipeline.R --use-cache). tidy_ae_data() is pure: same inputs, same output.
 
-# Links to every monthly CSV on the NHS England A&E statistics pages,
-# one page per financial year.
-nhse_ae_csv_urls <- function(year_range = 2020:2027) {
-  url_stem <- glue::glue("https://www.england.nhs.uk/statistics/statistical-work-areas/ae-waiting-times-and-activity/ae-attendances-and-emergency-admissions-20{(year_range[-length(year_range)] - 2000)}-{(year_range[-1] - 2000)}/")
+# Start years of the financial years to fetch: April 2020 up to the one
+# containing `today`.
+financial_years <- function(today = Sys.Date(), first = 2020) {
+  first:(year(today) - (month(today) < 4))
+}
 
-  map(url_stem, \(url) str_subset(html_attr(html_nodes(read_html(url), "a"), "href"), "csv")) %>%
-    reduce(c)
+nhse_ae_page_url <- function(fy_start) {
+  sprintf(paste0("https://www.england.nhs.uk/statistics/statistical-work-areas/",
+                 "ae-waiting-times-and-activity/ae-attendances-and-emergency-admissions-%d-%02d/"),
+          fy_start, (fy_start + 1) %% 100)
+}
+
+# Links to every monthly CSV on the NHS England A&E statistics pages, one page
+# per financial year. The current year's page may not exist yet in its first
+# weeks; any other missing page is an error.
+nhse_ae_csv_urls <- function(fy = financial_years()) {
+  urls <- map(fy, \(y) {
+    page <- tryCatch(read_html(nhse_ae_page_url(y)), error = \(e) {
+      if (y != max(fy)) stop("Could not read ", nhse_ae_page_url(y), ": ", conditionMessage(e), call. = FALSE)
+      message("No page yet for financial year ", y, "-", (y + 1) %% 100, "; skipping it.")
+      NULL
+    })
+    if (is.null(page)) character(0) else str_subset(html_attr(html_nodes(page, "a"), "href"), "csv")
+  }) %>%
+    reduce(c) %>%
+    unique()
+  if (!length(urls)) stop("No CSV links found on the NHS England A&E pages.", call. = FALSE)
+  urls
 }
 
 download_nhse_ae <- function(urls) {
-  map(urls, \(x) {
+  ae_data <- map(urls, \(x) {
     read_csv(x) %>%
       mutate(url = x,
              Period = first(Period) # Remove "TOTAL" flag from period which is duplicated in org
       )
   }) %>%
     bind_rows()
+  check_one_row_per_org_month(ae_data)
+  ae_data
+}
+
+# Stop if any provider appears twice in a month, e.g. when a page links both
+# an original and a revised file for the same month.
+check_one_row_per_org_month <- function(ae_data) {
+  dup <- ae_data %>%
+    group_by(Period, `Org Code`) %>%
+    filter(n() > 1) %>%
+    ungroup()
+  if (nrow(dup)) {
+    stop("Duplicate provider-months in the NHS England data (", n_distinct(dup$Period), " months), from: ",
+         paste(unique(basename(dup$url)), collapse = ", "), call. = FALSE)
+  }
+  invisible(ae_data)
 }
 
 # Current ICB for each provider code, from the ODS API.

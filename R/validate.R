@@ -5,7 +5,8 @@
 expected_columns <- c(
   "period", "parent_org", "org", "org_code", "ae_type", "tot_ae_adm", "dta_4_12", "dta_gt12",
   "icb_code", "icb_name", "cluster", "dta_gt4", "hours_per_period", "excess_mort", "excess_beds",
-  "excess_mort_per_adm", "excess_beds_per_adm", "trend_velocity_pct", "status_arrow"
+  "excess_mort_per_adm", "excess_beds_per_adm", "trend_velocity_pct", "mk_p_val", "mk_tau",
+  "is_highly_volatile", "status_arrow"
 )
 
 # The dataset currently published on GitHub, or NULL if it can't be read.

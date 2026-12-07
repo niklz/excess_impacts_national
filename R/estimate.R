@@ -67,90 +67,103 @@ estimate_impacts <- function(ae_data_sum) {
       .names = "{.col}_per_adm"
     ))
 
-  # Base time-series tracking structure
+  left_join(ae_impacts_clean, classify_trends(ae_impacts_clean), by = "org_code")
+}
+
+# Trend classification. Works on the rate of delay-related deaths per 1,000
+# Type 1 admissions, so trust size and mergers don't drive it. Each provider's
+# monthly rate is decomposed with STL; the test and slope use the seasonally
+# adjusted series (trend + remainder), since the smoothed trend component alone
+# is autocorrelated and makes almost any change look significant.
+trend_params <- list(
+  window_months = 12,          # recent window tested for a trend
+  min_history_months = 48,     # providers with less history are not classified
+  alpha = 0.05,                # Mann-Kendall significance level
+  status_cutoff_pct = 2.5,     # minimum change per month in the rate, % of its mean
+  volatility_threshold = 0.25, # max IQR of the recent STL remainder, as a share of the mean rate
+  low_volume_waiters = 50      # min mean monthly >4h waits in the window
+)
+
+# Sen's slope: median of the slopes between every pair of points.
+sen_slope <- function(x) {
+  pairs <- combn(length(x), 2)
+  median((x[pairs[2, ]] - x[pairs[1, ]]) / (pairs[2, ] - pairs[1, ]))
+}
+
+# Mann-Kendall test for a monotonic trend over time (Kendall's tau of x
+# against its order; exact p-value when there are no ties).
+mann_kendall <- function(x) {
+  if (length(x) < 3 || anyNA(x) || var(x) == 0) return(list(p_val = 1, tau = 0))
+  r <- suppressWarnings(cor.test(seq_along(x), x, method = "kendall"))
+  list(p_val = unname(r$p.value), tau = unname(r$estimate))
+}
+
+classify_trends <- function(ae_impacts_clean, params = trend_params) {
+  w <- params$window_months
+
   ae_ts_data <- ae_impacts_clean %>%
-    mutate(yearmon = yearmonth(period)) %>%
-    as_tsibble(index = yearmon, key = c(org_code)) %>%
+    mutate(
+      yearmon = yearmonth(period),
+      rate_per_1000 = if_else(tot_ae_adm > 0, 1000 * excess_mort / tot_ae_adm, NA_real_)
+    ) %>%
+    select(org_code, yearmon, dta_gt4, rate_per_1000) %>%
+    as_tsibble(index = yearmon, key = org_code) %>%
     group_by_key() %>%
     fill_gaps() %>%
-    tidyr::fill(
-      c(tot_ae_adm, dta_gt4, excess_mort, excess_beds),
-      .direction = "down"
-    ) %>%
+    tidyr::fill(dta_gt4, rate_per_1000, .direction = "downup") %>%
+    ungroup() %>%
     add_count(org_code)
 
-  # Extract waiter history for all organizations before filtering history size
-  waiter_history <- ae_ts_data %>%
+  recent_waiters <- ae_ts_data %>%
     as_tibble() %>%
-    group_by(org_code) %>%
     arrange(yearmon) %>%
-    summarise(
-      last_3_months_waiters = list(tail(dta_gt4, 3))
-    )
+    summarise(mean_recent_waiters = mean(tail(dta_gt4, w), na.rm = TRUE), .by = org_code)
 
-  # Run modeling ONLY on organizations with sufficient history
-  ae_trends_calculated <- ae_ts_data %>%
-    filter(n > 24) %>%
-    select(-n) %>%
-    model(
-      stl_decomposition = STL(
-        excess_mort ~ trend() + season(window = "periodic")
-      )
-    ) %>%
-    components() %>%
-    as_tibble() %>%
+  modelled <- ae_ts_data %>%
+    filter(n > params$min_history_months, !is.na(rate_per_1000)) %>%
     group_by(org_code) %>%
-    arrange(yearmon) %>%
-    summarise(
-      latest_raw_value = last(excess_mort),
-      latest_pure_trend = last(trend),
-      trend_mom_delta = last(trend) - nth(trend, -2),
-      last_3_months_trend = list(tail(trend, 3)),
-      trend_velocity_pct = map_dbl(last_3_months_trend, function(x) {
-        if (any(is.na(x)) || all(x == 0)) {
-          return(0)
-        }
+    filter(!anyNA(rate_per_1000)) %>%
+    ungroup() %>%
+    select(-n)
 
-        slope <- lm(x ~ seq_along(x))$coefficients[2]
-        mean_val <- mean(x, na.rm = TRUE)
-
-        if (is.na(slope) || is.na(mean_val) || abs(mean_val) < 1e-5) {
-          return(0)
-        }
-
-        # --- THE FIX: VOLATILITY GATEKEEPER ---
-        # If the baseline trend is tiny, avoid percentage division explosions.
-        # Instead, map a small absolute change to a sensible, capped percentage scale.
-        if (mean_val < 5) {
-          # e.g., an absolute slope of -0.2 becomes -2% instead of -2000%
-          return(slope * 10)
-        }
-
-        # Standard percentage calculation for robust baselines
-        return((slope / mean_val) * 100)
-      })
-    )
-
-  # Combine calculations with waiter profiles and calculate final metrics
-  ae_trends_final <- waiter_history %>%
-    left_join(ae_trends_calculated, by = "org_code") %>%
-    mutate(
-      is_low_volume = map_lgl(
-        last_3_months_waiters,
-        ~ mean(.x, na.rm = TRUE) < 50
-      ),
-
-      status_arrow = case_when(
-        # If an organization was dropped due to short history, trend_velocity_pct is NA
-        is.na(trend_velocity_pct) ~ "✖ Insufficient Data",
-        is_low_volume ~ "✖ Low Baseline",
-        trend_velocity_pct > 1 ~ "▲ Growth",
-        trend_velocity_pct < -1 ~ "▼ Decline",
-        TRUE ~ "■ Stable"
+  trends <- if (nrow(modelled) == 0) {
+    tibble(org_code = character(), mk_p_val = numeric(), mk_tau = numeric(), trend_velocity_pct = numeric(),
+           is_highly_volatile = logical(), exceeds_history = logical(), below_history = logical())
+  } else {
+    modelled %>%
+      model(stl = STL(rate_per_1000 ~ trend() + season(window = "periodic"))) %>%
+      components() %>%
+      as_tibble() %>%
+      arrange(yearmon) %>%
+      summarise(
+        mk = list(mann_kendall(tail(season_adjust, w))),
+        sen = sen_slope(tail(season_adjust, w)),
+        recent_mean = mean(tail(season_adjust, w)),
+        noise_iqr = IQR(tail(remainder, w)),
+        historical_baseline = quantile(head(trend, -w), 0.75, names = FALSE),
+        recent_level = mean(tail(trend, 3)),
+        .by = org_code
+      ) %>%
+      mutate(
+        mk_p_val = map_dbl(mk, "p_val"),
+        mk_tau = map_dbl(mk, "tau"),
+        # change per month in the rate, as a % of its recent mean
+        trend_velocity_pct = if_else(abs(recent_mean) > 1e-6, 100 * sen / recent_mean, 0),
+        is_highly_volatile = abs(recent_mean) > 1e-6 & noise_iqr / abs(recent_mean) > params$volatility_threshold,
+        exceeds_history = recent_level > historical_baseline * (1 + params$status_cutoff_pct / 100),
+        below_history = recent_level < historical_baseline * (1 - params$status_cutoff_pct / 100)
       )
-    ) %>%
-    select(org_code, trend_velocity_pct, status_arrow)
+  }
 
-  # Map back to the full structural history cleanly
-  left_join(ae_impacts_clean, ae_trends_final, by = "org_code")
+  recent_waiters %>%
+    left_join(trends, by = "org_code") %>%
+    mutate(status_arrow = case_when(
+      mean_recent_waiters < params$low_volume_waiters ~ "✖ Low Baseline",
+      is.na(mk_p_val) ~ "✖ Insufficient Data",
+      is_highly_volatile ~ "≁ High Volatility",
+      mk_p_val < params$alpha & mk_tau > 0 & trend_velocity_pct > params$status_cutoff_pct & exceeds_history ~ "▲ Growth",
+      mk_p_val < params$alpha & mk_tau < 0 & trend_velocity_pct < -params$status_cutoff_pct & below_history ~ "▼ Decline",
+      TRUE ~ "■ Stable"
+    )) %>%
+    select(org_code, trend_velocity_pct, mk_p_val, mk_tau, is_highly_volatile, status_arrow)
 }

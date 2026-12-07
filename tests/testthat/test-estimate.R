@@ -35,8 +35,8 @@ test_that("deaths and beds use the NNH and the whole month's hours", {
   expect_equal(row("RAA")$tot_ae_adm, 1000)          # not raised to the waits
 })
 
-test_that("trend status depends on history and volume", {
-  expect_equal(row("RAA")$status_arrow, "■ Stable")              # 27 flat months
-  expect_equal(row("RBB")$status_arrow, "✖ Insufficient Data")   # 3 months
-  expect_true(is.na(row("RBB")$trend_velocity_pct))
+test_that("trend status depends on volume, then history", {
+  expect_equal(row("RBB")$status_arrow, "✖ Low Baseline")        # no waits left after deduction
+  expect_equal(row("RAA")$status_arrow, "✖ Insufficient Data")   # 27 months < 48
+  expect_true(is.na(row("RAA")$trend_velocity_pct))
 })

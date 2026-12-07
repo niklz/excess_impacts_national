@@ -21,7 +21,8 @@ units, this removes most or all of their long waits.
 run_pipeline.R          entry point
 R/scrape.R              1. fetch NHS England CSVs and ODS lookups, tidy them
 R/estimate.R            2. estimate impacts and classify trends (effect sizes at the top)
-R/publish.R             3. commit outputs to GitHub
+R/validate.R            3. checks before publishing
+R/publish.R             4. commit outputs to GitHub
 R/provenance.R          run metadata: commit, sources, output checksum, constants
 R/ods.R, R/recodes.R    ODS API helpers and display names
 data/icb_cluster.csv    ICB -> cluster lookup (input)
@@ -32,7 +33,12 @@ scratch/                exploratory scripts, not part of the pipeline
 A run writes `output/ae_impacts.csv` and `output/ae_impacts_meta.json` (not
 tracked by git). Only `--publish` changes what the dashboard shows. It commits
 both files to `data/` on GitHub in a single commit, whose message names the
-pipeline commit that produced them. It refuses to publish from uncommitted code.
+pipeline commit that produced them. It refuses to publish from uncommitted code,
+and when any check in `R/validate.R` fails: columns as the app expects, one row
+per provider-month, no missing months, England total equal to the sum of
+providers in the NHS England data, no missing or negative estimates, and no
+regression against the published data (latest month, providers, rows). Every
+run records the check results in the metadata; failures are also logged.
 
 `data/ae_impacts_meta.json` records, for every published dataset, the pipeline
 commit, when the sources were fetched, the output's MD5 checksum and the

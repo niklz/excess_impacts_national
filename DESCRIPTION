@@ -18,13 +18,11 @@ Imports:
     httr,
     janitor,
     jsonlite,
-    Kendall,
     lubridate,
     purrr,
     readr,
     rvest,
     stringr,
     tidyr,
-    trend,
     tsibble,
     xml2

@@ -29,8 +29,6 @@ suppressPackageStartupMessages({
   library(tsibble)
   library(feasts)
   library(fabletools)
-  library(Kendall)
-  library(trend)
 })
 for (f in sort(list.files("R", pattern = "\\.R$", full.names = TRUE))) source(f)
 

@@ -86,7 +86,10 @@ tidy_ae_data <- function(ae_data, icb_lkup, icb_cluster_lkup = read_csv("data/ic
     mutate(
       period = str_to_lower(period),
       across(matches("org", ignore.case = TRUE), str_to_upper),
-      period = my(str_remove_all(period, regex("MSitAE-", ignore_case = TRUE)))
+      period = my(str_remove_all(period, regex("MSitAE-", ignore_case = TRUE))),
+      # Since DTA waits usually only occur in Type 1, we ensure they aren't double-counted
+      # or misaligned if you join by ae_type later.
+      tot_ae_adm = pmax(tot_ae_adm, dta_4_12 + dta_gt12)
     ) %>%
     left_join(icb_lkup, by = "org_code") %>%
     left_join(mutate(icb_cluster_lkup, icb = str_to_upper(icb)), by = join_by(icb_name == icb)) %>%

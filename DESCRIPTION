@@ -26,3 +26,5 @@ Imports:
     tidyr,
     tsibble,
     xml2
+Suggests:
+    testthat

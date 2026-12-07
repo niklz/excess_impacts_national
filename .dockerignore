@@ -11,3 +11,4 @@ materials
 resources
 scratch
 *.png
+tests/

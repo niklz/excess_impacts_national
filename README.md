@@ -58,6 +58,13 @@ Rscript run_pipeline.R                # fetch, estimate, write output/
 Rscript run_pipeline.R --use-cache    # re-estimate from the last fetch, offline
 ```
 
+Tests use small hand-checked inputs and need no network:
+
+```sh
+Rscript -e "renv::install('testthat')"     # once; a dev dependency, not in the image
+Rscript -e "testthat::test_dir('tests/testthat')"
+```
+
 Sourcing `run_pipeline.R` in RStudio does the same as the first command and
 leaves `ae_data_sum` and `ae_impacts` in the session. Scripts in `scratch/` may
 need packages that aren't locked (e.g. ggplot2, sf); install them with

@@ -38,13 +38,9 @@ estimate_impacts <- function(ae_data_sum) {
 
   hours_per_period <- ae_impacts_clean %>%
     distinct(period) %>%
-    mutate(
-      hours_per_period = lubridate::interval(
-        period,
-        lubridate::rollforward(period)
-      ) /
-        dhours(1)
-    )
+    # Hours in the whole month. (rollforward() gives the month's last day at
+    # 00:00, so an interval to it is one day short.)
+    mutate(hours_per_period = unname(lubridate::days_in_month(period)) * 24)
 
   ae_impacts_clean <- ae_impacts_clean %>%
     left_join(hours_per_period, by = "period") %>%

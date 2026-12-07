@@ -12,9 +12,19 @@ impact_constants <- list(
 )
 
 estimate_impacts <- function(ae_data_sum) {
-  # We only compute impacts for type 1 AE deps
+  # We only compute impacts for Type 1 A&E departments, but the >4h DTA waits
+  # are reported per provider across Types 1, 2 and 3. To keep the estimate a
+  # lower bound, assume every Type 2/3 admission via A&E was one of the >4h
+  # waiters and deduct them all, flooring at zero.
   ae_impacts_clean <- ae_data_sum %>%
-    filter(ae_type == "Type 1 (Major)")
+    mutate(dta_gt4 = dta_4_12 + dta_gt12) %>%
+    mutate(
+      ae_adm_typ23 = sum(tot_ae_adm[ae_type %in% c("Type 2 (Specialist)", "Type 3 (Minor/Other)")], na.rm = TRUE),
+      dta_gt4 = pmax(0, dta_gt4 - ae_adm_typ23),
+      .by = c(org_code, period)
+    ) %>%
+    filter(ae_type == "Type 1 (Major)") %>%
+    select(-ae_adm_typ23)
 
   # effect sizes (from 2026 paper)
   mort_nnh <- impact_constants$mort_nnh
@@ -37,7 +47,6 @@ estimate_impacts <- function(ae_data_sum) {
     )
 
   ae_impacts_clean <- ae_impacts_clean %>%
-    mutate(dta_gt4 = dta_4_12 + dta_gt12) %>%
     left_join(hours_per_period, by = "period") %>%
     mutate(
       excess_mort = dta_gt4 / mort_nnh,

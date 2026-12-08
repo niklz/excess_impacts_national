@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-08T10:31:20Z",
+  "pipeline_commit": "ed8bc5f58a4cac06c69cb10324428e2b8bc0259b",
+  "r_version": "4.6.2",
+  "sources": {
+    "fetched_at": "2026-12-08T10:31:16Z",
+    "nhse_csv_files": 79,
+    "providers_looked_up": 246
+  },
+  "output": {
+    "file": "ae_impacts.csv",
+    "md5": "13d384dd8e23bdd7873a999c324f203a",
+    "rows": 16146,
+    "organisations": 244,
+    "first_period": "2020-04-01",
+    "last_period": "2026-10-01"
+  },
+  "constants": {
+    "mort_or": 1.29245344151268,
+    "mort_peer": 0.0525979137964968,
+    "mort_nnh": 69.6738897152372,
+    "los_hours": 27.2195616793324,
+    "los_hours_conf_low": 22.554111464927,
+    "los_hours_conf_high": 31.8850118937377,
+    "los_p_value": 3.04514339395093e-30
+  },
+  "checks": [
+    {
+      "check": "columns",
+      "severity": "fail",
+      "passed": true,
+      "detail": "columns: period, parent_org, org, org_code, ae_type, tot_ae_adm, dta_4_12, dta_gt12, icb_code, icb_name, cluster, dta_gt4, hours_per_period, excess_mort, excess_beds, excess_mort_per_adm, excess_beds_per_adm, trend_velocity_pct, mk_p_val, mk_q_val, mk_tau, is_highly_volatile, status_arrow"
+    },
+    {
+      "check": "one row per provider-month",
+      "severity": "fail",
+      "passed": true,
+      "detail": "0 duplicated provider-months"
+    },
+    {
+      "check": "no missing months",
+      "severity": "fail",
+      "passed": true,
+      "detail": "79 months, 2020-04-01 to 2026-10-01"
+    },
+    {
+      "check": "England total = sum of providers (source)",
+      "severity": "fail",
+      "passed": true,
+      "detail": "0 month/type combinations differ"
+    },
+    {
+      "check": "estimates present and non-negative",
+      "severity": "fail",
+      "passed": true,
+      "detail": "0 missing, infinite or negative values"
+    },
+    {
+      "check": "latest month is recent",
+      "severity": "warn",
+      "passed": true,
+      "detail": "latest month 2026-10-01, 68 days before 2026-12-08"
+    },
+    {
+      "check": "latest month not older than published",
+      "severity": "fail",
+      "passed": true,
+      "detail": "latest month 2026-10-01; published 2026-10-01"
+    },
+    {
+      "check": "providers in latest month close to published",
+      "severity": "fail",
+      "passed": true,
+      "detail": "192 providers in 2026-10-01; published had 192 in 2026-10-01"
+    },
+    {
+      "check": "rows not fewer than published",
+      "severity": "fail",
+      "passed": true,
+      "detail": "16146 rows; published 16146"
+    }
+  ]
+}

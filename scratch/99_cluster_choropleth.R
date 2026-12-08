@@ -1,4 +1,5 @@
-source("03_estimate_impacts.R")
+source("run_pipeline.R")  # runs the pipeline locally (no publish)
+source("scratch/plot_helpers.R")
 
 cluster_shp <- sf::st_read("data/cluster/cluster.shp")
 

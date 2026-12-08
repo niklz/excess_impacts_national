@@ -1,17 +1,20 @@
-version: '3.7'
+# Start with ./deploy.sh rather than `docker compose up` directly, so the image
+# records which commit it was built from.
 services:
   estimate:
+    build:
+      context: .
+      args:
+        PIPELINE_COMMIT: ${PIPELINE_COMMIT:-unknown}
+    restart: always
     cap_add:
       - SYS_RESOURCE
     oom_score_adj: -1000
-    build:
-      context: .            
-    restart: always
     environment:
-        - DB_HOST
-        - DB_NAME
-        - DB_USER
-        - DB_CRED
+      - GITHUB_PAT          # from the shell or a .env file next to this one (never committed)
+      # - TZ=Europe/London  # uncomment to run at 13:00 UK time instead of 13:00 UTC
     volumes:
-      - /samba/nowcast-data/dpp/data:/root/data
-      - /home/rshiny:/root/sql
+      - pipeline-output:/pipeline/output   # last outputs and the source cache, kept for debugging
+
+volumes:
+  pipeline-output:

@@ -1,3 +1,4 @@
+source("scratch/plot_helpers.R")
 ae_impacts %>%
 filter(org != "TOTAL", ae_type == "Type 1 (Major)") %>%
 ggplot(aes(x = excess_mort_per_adm)) +

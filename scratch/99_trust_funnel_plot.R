@@ -1,4 +1,5 @@
-source("03_estimate_impacts.R")
+source("run_pipeline.R")  # runs the pipeline locally (no publish)
+source("scratch/plot_helpers.R")
 
 over_dispertion <- 3
 rate_breaks <- c(1/400, 1/200, 1/100, 1/50)

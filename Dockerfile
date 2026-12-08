@@ -1,50 +1,35 @@
-FROM rocker/tidyverse
+# Image for the weekly pipeline. Build it with ./deploy.sh, which refuses to
+# build from uncommitted code and stamps the image with the commit it contains.
+FROM rocker/r-ver:4.6.2
 
-RUN apt update && apt -y install cron
-RUN mkdir /root/data
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      cron \
+      libcurl4-openssl-dev \
+      libssl-dev \
+      libxml2-dev \
+ && rm -rf /var/lib/apt/lists/*
 
-# Install system dependencies for openssl and textshaping
-RUN apt-get update && apt-get install -y \
-    libcurl4-openssl-dev \
-    libxml2-dev \
-    libzstd-dev \
-    libssl-dev \
-    libharfbuzz-dev \
-    libfribidi-dev \
-    default-libmysqlclient-dev \
-    libcairo2-dev \
-    libfreetype6-dev \
-    libfontconfig1-dev
+WORKDIR /pipeline
 
+# Packages first, exactly as locked in renv.lock, so code changes don't trigger
+# a reinstall. Install Linux binaries from the image's own repository ($CRAN)
+# rather than the lockfile's Windows-oriented one; versions still come from the lock.
+ENV RENV_CONFIG_REPOS_OVERRIDE=${CRAN}
+COPY renv.lock .Rprofile DESCRIPTION ./
+COPY renv/activate.R renv/settings.json renv/
+RUN Rscript -e "renv::restore(prompt = FALSE)"
 
-RUN apt-get update && apt-get install -y gnupg2 curl \
-    && curl https://packages.microsoft.com/keys/microsoft.asc | apt-key add - \
-    && curl https://packages.microsoft.com/config/debian/11/prod.list > /etc/apt/sources.list.d/mssql-release.list \
-    && apt-get update \
-    && ACCEPT_EULA=Y apt-get install -y msodbcsql17 unixodbc-dev
+COPY R/ R/
+COPY run_pipeline.R ./
+COPY data/icb_cluster.csv data/
 
-RUN R -e "options(repos = c(CRAN = 'https://packagemanager.posit.co/cran/__linux__/bullseye/latest')); \
-    install.packages(c('xml2', 'rvest', 'here', 'readxl' , 'feasts', 'fable'))"
+ARG PIPELINE_COMMIT=unknown
+ENV PIPELINE_COMMIT=${PIPELINE_COMMIT}
 
+COPY crontab ./crontab
+RUN chmod 0644 crontab && crontab crontab
 
-WORKDIR /root
-
-
-# Copy the scripts
-COPY data/ data/
-COPY 00_libraries.R 00_libraries.R
-COPY 01_utils.R 01_utils.R
-COPY 02_scrape_data.R 02_scrape_data.R
-COPY 03_estimate_impacts.R 03_estimate_impacts.R
-
-
-# 1. Copy the crontab to a temporary location
-COPY crontab /root/crontab_source
-
-# 2. Force install it into the root user's crontab and fix permissions
-RUN chmod 0644 /root/crontab_source && \
-    crontab /root/crontab_source
-
-# 3. Ensure cron is logging and has the right environment
-# We use '&&' to ensure cron starts AFTER the environment is dumped
+# cron starts jobs with an almost empty environment: copy the container's
+# (GITHUB_PAT, PIPELINE_COMMIT, TZ) to where cron jobs pick it up.
 CMD printenv | grep -v "no_proxy" >> /etc/environment && cron -f -L 15

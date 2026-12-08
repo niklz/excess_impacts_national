@@ -14,3 +14,17 @@
 data/*
 !data/
 !data/ae_impacts.csv
+!data/ae_impacts_meta.json
+!data/icb_cluster.csv
+
+# ==========================================
+# Pipeline outputs (published to data/ on GitHub by --publish only)
+# ==========================================
+output/
+
+# Secrets for docker compose on the server
+.env
+
+# Rendered README previews
+README.html
+README_files/

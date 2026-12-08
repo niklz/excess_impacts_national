@@ -1,4 +1,4 @@
-source("03_estimate_impacts.R")
+source("run_pipeline.R")  # runs the pipeline locally (no publish)
 
 region_shp <- sf::st_read("data/region/region.shp")
 

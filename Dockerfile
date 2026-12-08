@@ -24,7 +24,7 @@ RUN apt-get update && apt-get install -y gnupg2 curl \
     && ACCEPT_EULA=Y apt-get install -y msodbcsql17 unixodbc-dev
 
 RUN R -e "options(repos = c(CRAN = 'https://packagemanager.posit.co/cran/__linux__/bullseye/latest')); \
-    install.packages(c('xml2', 'rvest', 'here', 'readxl' , 'feasts', 'fable'))"
+    install.packages(c('janitor', 'xml2', 'rvest', 'here', 'readxl' , 'feasts', 'fable'))"
 
 
 WORKDIR /root
@@ -36,7 +36,7 @@ COPY 00_libraries.R 00_libraries.R
 COPY 01_utils.R 01_utils.R
 COPY 02_scrape_data.R 02_scrape_data.R
 COPY 03_estimate_impacts.R 03_estimate_impacts.R
-
+COPY 04_update_data_git.R 04_update_data_git.R
 
 # 1. Copy the crontab to a temporary location
 COPY crontab /root/crontab_source

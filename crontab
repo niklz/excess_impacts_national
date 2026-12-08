@@ -1,2 +1,2 @@
 ## Run every Thursday at 1 pm
-0 13 * * 4 /usr/local/bin/Rscript /root/code_data.R > /proc/1/fd/1 2>/proc/1/fd/2
+0 13 * * 4 /usr/local/bin/Rscript /root/03_estimate_impacts.R > /proc/1/fd/1 2>/proc/1/fd/2 && /usr/local/bin/Rscript /root/04_update_data_git.R > /proc/1/fd/1 2>/proc/1/fd/2

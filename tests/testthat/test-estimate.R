@@ -1,9 +1,12 @@
 oct <- as.Date("2026-10-01")
-nnh <- (1 + 0.0525979137964968 * 0.29245344151268) / (0.0525979137964968 * 0.29245344151268 * (1 - 0.0525979137964968))
+nnh <- 69
 
-test_that("the NNH follows the formula and the model's inputs", {
-  expect_equal(impact_constants$mort_nnh, nnh)
-  expect_equal(round(impact_constants$mort_nnh, 3), 69.674)
+test_that("the NNH is the paper's published 69 (exact from the model inputs: 69.674)", {
+  expect_equal(impact_constants$mort_nnh, 69)
+  with(impact_constants, {
+    exact <- (1 + mort_peer * (mort_or - 1)) / (mort_peer * (mort_or - 1) * (1 - mort_peer))
+    expect_equal(round(exact, 3), 69.674)
+  })
 })
 
 est <- suppressWarnings(estimate_impacts(fixture_tidy()))

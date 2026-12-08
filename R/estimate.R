@@ -15,9 +15,11 @@ mort_peer <- 0.0525979137964968
 impact_constants <- list(
   mort_or = mort_or,
   mort_peer = mort_peer,
-  # patients delayed >4h per additional 30-day death (69.67):
-  # NNH from an OR = (1 + PEER(OR - 1)) / (PEER(OR - 1)(1 - PEER))
-  mort_nnh = (1 + mort_peer * (mort_or - 1)) / (mort_peer * (mort_or - 1) * (1 - mort_peer)),
+  # Patients delayed >4h per additional 30-day death: the NNH as published in
+  # Howlett et al. (69), kept for consistency with the paper. Computed exactly
+  # from the inputs above, (1 + PEER(OR - 1)) / (PEER(OR - 1)(1 - PEER)), it is
+  # 69.67; dividing by 69 instead gives about 1% more deaths.
+  mort_nnh = 69,
   los_hours = 27.2195616793324,         # additional inpatient hours per patient delayed >4h
   los_hours_conf_low = 22.554111464927,
   los_hours_conf_high = 31.8850118937377,

@@ -1,7 +1,2 @@
-<<<<<<< HEAD
-## Run every Thursday at 1 pm
-0 13 * * 4 /usr/local/bin/Rscript /root/03_estimate_impacts.R > /proc/1/fd/1 2>/proc/1/fd/2 && /usr/local/bin/Rscript /root/04_update_data_git.R > /proc/1/fd/1 2>/proc/1/fd/2
-=======
 # Every Thursday at 13:00 container time (UTC unless TZ is set in docker-compose.yml)
 0 13 * * 4 cd /pipeline && /usr/local/bin/Rscript run_pipeline.R --publish > /proc/1/fd/1 2>/proc/1/fd/2
->>>>>>> 15217388717b21190f326f1db2312603dccbabee

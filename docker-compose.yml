@@ -11,3 +11,10 @@ services:
       - SYS_RESOURCE
     oom_score_adj: -1000
     environment:
+      - GITHUB_PAT          # from the shell or a .env file next to this one (never committed)
+      # - TZ=Europe/London  # uncomment to run at 13:00 UK time instead of 13:00 UTC
+    volumes:
+      - pipeline-output:/pipeline/output   # last outputs and the source cache, kept for debugging
+
+volumes:
+  pipeline-output:

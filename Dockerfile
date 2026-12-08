@@ -24,4 +24,12 @@ COPY R/ R/
 COPY run_pipeline.R ./
 COPY data/icb_cluster.csv data/
 
+ARG PIPELINE_COMMIT=unknown
+ENV PIPELINE_COMMIT=${PIPELINE_COMMIT}
+
+COPY crontab ./crontab
+RUN chmod 0644 crontab && crontab crontab
+
+# cron starts jobs with an almost empty environment: copy the container's
+# (GITHUB_PAT, PIPELINE_COMMIT, TZ) to where cron jobs pick it up.
 CMD printenv | grep -v "no_proxy" >> /etc/environment && cron -f -L 15

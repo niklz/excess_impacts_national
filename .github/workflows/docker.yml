@@ -1,0 +1,46 @@
+# Check the server's Docker image still builds when its inputs change, and that
+# every locked package and pipeline file loads inside it. (The pipeline itself
+# can't run here: see tests.yml.)
+
+name: Docker image
+
+on:
+  push:
+    paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - "docker-compose.yml"
+      - "crontab"
+      - "renv.lock"
+      - "DESCRIPTION"
+      - "R/**"
+      - "run_pipeline.R"
+      - ".github/workflows/docker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: docker build --build-arg PIPELINE_COMMIT=${{ github.sha }} -t pipeline .
+
+      - name: Packages and code load inside the image
+        run: |
+          docker run --rm pipeline Rscript -e '
+            pkgs <- read.dcf("DESCRIPTION", "Imports")[1, 1]
+            pkgs <- trimws(strsplit(pkgs, ",")[[1]])
+            for (p in pkgs) suppressPackageStartupMessages(library(p, character.only = TRUE))
+            for (f in list.files("R", pattern = "[.]R$", full.names = TRUE)) source(f)
+            stopifnot(Sys.getenv("PIPELINE_COMMIT") == "${{ github.sha }}")
+            cat("Loaded", length(pkgs), "packages and the pipeline code; commit", Sys.getenv("PIPELINE_COMMIT"), "\n")
+          '
+
+      - name: Cron job is installed
+        run: docker run --rm pipeline crontab -l

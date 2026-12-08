@@ -1,4 +1,4 @@
-source("02_scrape_data.R")
+source("run_pipeline.R")  # runs the pipeline locally (no publish)
 
 
 icb_shp <- sf::st_read("data/icb_shape_files/ICB_APR_2026_EN_BFC.shp")

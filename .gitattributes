@@ -1,0 +1,4 @@
+# Files read by Linux tools in the container or on the server must keep LF endings.
+*.sh      text eol=lf
+crontab   text eol=lf
+Dockerfile text eol=lf

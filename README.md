@@ -65,6 +65,9 @@ Rscript -e "renv::install('testthat')"     # once; a dev dependency, not in the 
 Rscript -e "testthat::test_dir('tests/testthat')"
 ```
 
+They also run on GitHub Actions on every push and pull request
+(`.github/workflows/tests.yml`).
+
 Sourcing `run_pipeline.R` in RStudio does the same as the first command and
 leaves `ae_data_sum` and `ae_impacts` in the session. Scripts in `scratch/` may
 need packages that aren't locked (e.g. ggplot2, sf); install them with
@@ -76,6 +79,11 @@ The pipeline runs in Docker on the analytics server, every Thursday at 13:00
 (UTC unless `TZ` is set in `docker-compose.yml`). The image contains the code
 and the locked packages, so **pushing to GitHub doesn't change what runs:
 redeploy after merging**.
+
+It can't run on GitHub-hosted Actions runners. NHS England's A&E statistics
+pages answer them with an empty CloudFront challenge (HTTP 202), so the CSV
+links can't be found. The CSV files and the ODS API do work from there.
+(Tested December 2026.)
 
 On the server, in a clone of this repository:
 
